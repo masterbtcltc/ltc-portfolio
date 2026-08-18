@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Look Into Litecoin — Portfolio Watch</title>
+    <meta name="description" content="Track your Litecoin addresses, balances, and prices. A free portfolio watch from Look Into Litecoin.">
+    <style>
+        :root {
+            --primary: #345D9D;
+            --primary-dark: #2a4a7a;
+            --accent: #f7931a;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            padding: 1.5rem 1rem;
+            text-align: center;
+            border-bottom: 3px solid var(--accent);
+        }
+        header h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+        header p { color: rgba(255,255,255,0.85); font-size: 0.9rem; }
+        .container { max-width: 600px; margin: 0 auto; padding: 1.5rem 1rem; }
+        .price-card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border);
+        }
+        .price-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+        .price-row:last-child { margin-bottom: 0; }
+        .price-label { color: var(--text-muted); font-size: 0.85rem; }
+        .price-value { font-size: 1.1rem; font-weight: 600; }
+        .price-value.up { color: #4ade80; }
+        .price-value.down { color: #f87171; }
+        .add-section {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border);
+        }
+        .add-section h2 { font-size: 1.1rem; margin-bottom: 0.75rem; }
+        .input-group { display: flex; gap: 0.5rem; }
+        input[type="text"] {
+            flex: 1;
+            padding: 0.75rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 0.95rem;
+        }
+        input[type="text"]:focus { outline: none; border-color: var(--primary); }
+        button {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 0.75rem 1.25rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .address-list { display: flex; flex-direction: column; gap: 0.75rem; }
+        .address-card {
+            background: var(--card);
+            border-radius: 10px;
+            padding: 1rem;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        .address-card .addr { font-family: monospace; font-size: 0.8rem; word-break: break-all; color: var(--text-muted); margin-bottom: 0.5rem; }
+        .address-card .balance { font-size: 1.25rem; font-weight: 700; }
+        .address-card .usd { color: var(--text-muted); font-size: 0.85rem; }
+        .remove-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background: transparent;
+            color: var(--text-muted);
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+        }
+        .remove-btn:hover { color: #f87171; }
+        .empty { text-align: center; color: var(--text-muted); padding: 2rem 1rem; }
+        .loading { text-align: center; color: var(--text-muted); padding: 1rem; }
+        footer { text-align: center; padding: 1.5rem 1rem; color: var(--text-muted); font-size: 0.8rem; }
+        footer a { color: var(--accent); text-decoration: none; }
+        .error { color: #f87171; font-size: 0.85rem; margin-top: 0.5rem; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>📊 Look Into Litecoin</h1>
+        <p>Portfolio Watch</p>
+    </header>
+
+    <div class="container">
+        <div class="price-card">
+            <div class="price-row">
+                <span class="price-label">Litecoin Price</span>
+                <span class="price-value" id="ltc-price">Loading…</span>
+            </div>
+            <div class="price-row">
+                <span class="price-label">24h Change</span>
+                <span class="price-value" id="ltc-change">—</span>
+            </div>
+        </div>
+
+        <div class="add-section">
+            <h2>Add Litecoin Address</h2>
+            <div class="input-group">
+                <input type="text" id="address-input" placeholder="Enter LTC address (starts with L, M, or ltc1)" autocomplete="off">
+                <button id="add-btn">Add</button>
+            </div>
+            <div class="error" id="error-msg"></div>
+        </div>
+
+        <div id="address-list" class="address-list">
+            <div class="empty">No addresses yet. Add one above to start tracking.</div>
+        </div>
+    </div>
+
+    <footer>
+        Built by <a href="https://lookintolitecoin.com" target="_blank">Look Into Litecoin</a> · Data from public APIs
+    </footer>
+
+    <script>
+        const STORAGE_KEY = 'litc_portfolio_addresses';
+        let addresses = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+        const addressInput = document.getElementById('address-input');
+        const addBtn = document.getElementById('add-btn');
+        const addressList = document.getElementById('address-list');
+        const errorMsg = document.getElementById('error-msg');
+        const ltcPriceEl = document.getElementById('ltc-price');
+        const ltcChangeEl = document.getElementById('ltc-change');
+
+        function isValidLtcAddress(addr) {
+            // Basic validation for common LTC address formats
+            const ltcRegex = /^(L|M|ltc1)[a-zA-HJ-NP-Z0-9]{25,62}$/;
+            return ltcRegex.test(addr.trim());
+        }
+
+        function saveAddresses() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(addresses));
+        }
+
+        async function fetchLtcPrice() {
+            try {
+                const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=litecoin&vs_currencies=usd&include_24hr_change=true');
+                const data = await res.json();
+                const price = data.litecoin.usd;
+                const change = data.litecoin.usd_24h_change;
+                ltcPriceEl.textContent = '$' + price.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                ltcChangeEl.textContent = (change >= 0 ? '+' : '') + change.toFixed(2) + '%';
+                ltcChangeEl.className = 'price-value ' + (change >= 0 ? 'up' : 'down');
+                return price;
+            } catch (e) {
+                ltcPriceEl.textContent = 'Error';
+                return null;
+            }
+        }
+
+        async function fetchBalance(addr) {
+            try {
+                // Using Blockchair public API for LTC balance
+                const res = await fetch(`https://api.blockchair.com/litecoin/dashboards/address/${addr}`);
+                const data = await res.json();
+                const balance = data.data[addr].address.balance / 100000000; // satoshis to LTC
+                return balance;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function renderAddresses() {
+            if (addresses.length === 0) {
+                addressList.innerHTML = '<div class="empty">No addresses yet. Add one above to start tracking.</div>';
+                return;
+            }
+            addressList.innerHTML = '<div class="loading">Loading balances…</div>';
+            const price = await fetchLtcPrice();
+            let html = '';
+            for (const addr of addresses) {
+                const balance = await fetchBalance(addr);
+                const usd = balance !== null && price ? (balance * price).toFixed(2) : '—';
+                html += `
+                    <div class="address-card">
+                        <button class="remove-btn" onclick="removeAddress('${addr}')">×</button>
+                        <div class="addr">${addr}</div>
+                        <div class="balance">${balance !== null ? balance.toFixed(8) + ' LTC' : 'Error loading'}</div>
+                        <div class="usd">${usd !== '—' ? '$' + usd : 'USD unavailable'}</div>
+                    </div>
+                `;
+            }
+            addressList.innerHTML = html;
+        }
+
+        function addAddress() {
+            const addr = addressInput.value.trim();
+            errorMsg.textContent = '';
+            if (!addr) {
+                errorMsg.textContent = 'Please enter an address.';
+                return;
+            }
+            if (!isValidLtcAddress(addr)) {
+                errorMsg.textContent = 'Invalid Litecoin address format.';
+                return;
+            }
+            if (addresses.includes(addr)) {
+                errorMsg.textContent = 'Address already added.';
+                return;
+            }
+            addresses.push(addr);
+            saveAddresses();
+            addressInput.value = '';
+            renderAddresses();
+        }
+
+        function removeAddress(addr) {
+            addresses = addresses.filter(a => a !== addr);
+            saveAddresses();
+            renderAddresses();
+        }
+
+        addBtn.addEventListener('click', addAddress);
+        addressInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addAddress();
+        });
+
+        // Initial load
+        fetchLtcPrice();
+        renderAddresses();
+        // Refresh price every 60 seconds
+        setInterval(fetchLtcPrice, 60000);
+    </script>
+</body>
+</html>
